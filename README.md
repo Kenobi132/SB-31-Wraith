@@ -6,6 +6,12 @@ A two-seat stealth and reconnaissance aircraft for [Nuclear Option](https://stor
 
 It is an original design, built by PALA. Both factions can buy it at rank 5 for $250 million, and it needs a medium or large hangar.
 
+## Brochure
+
+[![Three pages from the brochure](images/brochure.jpg)](docs/SB-31-Wraith-brochure.pdf)
+
+[Read the full brochure (17 pages, PDF)](docs/SB-31-Wraith-brochure.pdf). It is written as the maker's pitch to PALA, and covers how the Wraith hides, how the engines work, what it carries and why it looks the way it does.
+
 ## Install
 
 **With the mod manager (NOMM):** search for *SB-31 Wraith* and install it. Blueprinter comes with it.

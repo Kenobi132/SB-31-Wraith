@@ -23,7 +23,7 @@ namespace WraithHelper
     {
         public const string Key = "SB31_Wraith", After = "CargoJet1";
         internal static ConfigEntry<float> BlueGlow, OrangeHeat, OrangeGlow, RamStart, RamFull, RamLength, RamFuel, DryFuel, TipLift, TipSave, TipDrag, FastDrag, TurnDrag, SkinHeat, HeatSense, HeatSeen, Soft;
-        internal static ConfigEntry<bool> Message, Test, Solid, Log_;
+        internal static ConfigEntry<bool> Message, Solid;
         internal static BepInEx.Logging.ManualLogSource Say;
 
         // Settings that change how the aircraft flies, senses or burns fuel only count in single player and for whoever hosts. A guest in someone else's game always gets the standard values, so nobody can give themselves an edge
@@ -51,8 +51,6 @@ namespace WraithHelper
             DryFuel = Config.Bind("Ramjet", "Turbofan fuel per engine", 1.7f, "kg a second at full throttle, without afterburner.");
             RamFuel = Config.Bind("Ramjet", "Ramjet fuel per engine", 4.2f, "kg a second at full throttle, without afterburner.");
             Message = Config.Bind("Ramjet", "Show a message when they light", true, "");
-            Test = Config.Bind("Ramjet", "Test the ramjets on the ground", false, "Shows the ramjet flames, vents and ramps at any speed so you can look at them. The thrust does not change. Goes back off when the game restarts."); Test.Value = false;
-            Log_ = Config.Bind("Flight record", "Write a flight record", false, "Writes one line a second about your own flight to BepInEx/SB31_Wraith_flight.txt. Only useful for finding faults.");
             See.Settings(Config);
             var h = new Harmony("sb31.wraith.helper"); int n = 0;
             n += Patch(h, () => AccessTools.Method(typeof(Aircraft), "Awake"), nameof(AfterAircraftAwake), "engines and camera");
@@ -69,15 +67,13 @@ namespace WraithHelper
             n += Look(h, () => AccessTools.Method(typeof(AircraftSelectionMenu), "DisplayInfo"), null, nameof(Screens.AfterInfo), "camera details in the hangar");
             n += Patch(h, () => AccessTools.Method(AccessTools.TypeByName("NuclearOption.PhysicalHUD.PhysicalFuelGauge"), "Refresh"), nameof(AfterFuel), "fuel number");
             try { h.Patch(AccessTools.Method(AccessTools.Inner(typeof(NavLights), "NavLight"), "NavLight_OnSetGear"), prefix: new HarmonyMethod(typeof(Helper), nameof(BeforeLights))); n++; } catch (Exception e) { Say.LogWarning("light delay not active: " + e.Message); }
-            try { h.Patch(AccessTools.Method(typeof(Aircraft), "CmdToggleIgnition"), prefix: new HarmonyMethod(typeof(Helper), nameof(BeforeSwitch))); n++; } catch (Exception e) { Say.LogWarning("engine switch note not active: " + e.Message); }
-            try { h.Patch(AccessTools.Method(typeof(AeroPart), "OnCollisionEnter"), prefix: new HarmonyMethod(typeof(Helper), nameof(BeforeTouch))); h.Patch(AccessTools.Method(typeof(UnitPart), "TakeDamage"), prefix: new HarmonyMethod(typeof(Helper), nameof(BeforeHurt))); n++; } catch (Exception e) { Say.LogWarning("record of hits not active: " + e.Message); }
             n += Look(h, () => AccessTools.Method(typeof(PylonIndicator), "UpdateImages"), null, nameof(Screens.AfterPylons), "belly camera on the weapon page");
             n += Patch(h, WeaponOrder, nameof(AfterWeaponOrder), "order of the big bombs in the weapon menu");
             try { h.Patch(AccessTools.Method(typeof(Shockwave), "Start"), prefix: new HarmonyMethod(typeof(Helper), nameof(BeforeWave))); n++; } catch (Exception e) { Say.LogWarning("shock wave on the ground not active: " + e.Message); }
             n += Patch(h, () => AccessTools.Method(typeof(LiveryBehaviour), "SetLivery"), nameof(AfterLivery), "dark canopy glass");
             // a nuclear blast lists everything it can hit, but the game only keeps room for 4096 things; past that, some targets in range would be left out
             try { var room = AccessTools.Field(typeof(Shockwave), "colliderBuffer"); room.SetValue(null, new Collider[32768]); if (((Collider[])room.GetValue(null)).Length != 32768) throw new Exception("the list kept its size"); n++; } catch (Exception e) { Say.LogWarning("room for big blasts not active: " + e.Message); }
-            Say.LogInfo("ready, " + n + " of 20 parts active");
+            Say.LogInfo("ready, " + n + " of 18 parts active");
         }
 
         // one part failing after a game update must not take the others with it
@@ -127,25 +123,6 @@ namespace WraithHelper
 
         static MethodBase ListOrder() => typeof(AircraftSelectionMenu).GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public).SelectMany(t => t.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public))
             .FirstOrDefault(m => m.ReturnType == typeof(int) && m.Name.Contains("Refresh") && m.GetParameters().Length == 2 && m.GetParameters().All(p => p.ParameterType == typeof(AircraftDefinition)));
-
-        // for the flight record: what touched the plane, and what hurt it
-        static Systems Mine(UnitPart p) { var a = p != null ? p.parentUnit as Aircraft : null; return a != null && a.definition != null && a.definition.jsonKey == Key && GameManager.IsLocalAircraft(a) ? a.GetComponent<Systems>() : null; }
-        static void BeforeTouch(AeroPart __instance, Collision collision)
-        {
-            try { var s = Mine(__instance); if (s == null || collision == null || collision.collider == null) return; var other = collision.collider.GetComponentInParent<UnitPart>(); s.Hit("touched: " + __instance.name + " with " + (other != null && other.parentUnit == __instance.parentUnit ? "its own " + other.name : collision.collider.name + " of " + collision.collider.transform.root.name) + ", " + collision.relativeVelocity.magnitude.ToString("F1") + " m/s, push " + (collision.impulse.magnitude / 1000f).ToString("F0") + " kNs"); } catch { }
-        }
-        static void BeforeHurt(UnitPart __instance, float pierceDamage, float blastDamage, float amountAffected, float fireDamage, float impactDamage, PersistentID dealerID)
-        {
-            try { var s = Mine(__instance); if (s == null || pierceDamage + blastDamage * amountAffected + fireDamage + impactDamage < 1f) return; s.Hit(FormattableString.Invariant($"hurt: {__instance.name}, pierce {pierceDamage:F0}, blast {blastDamage:F0} x {amountAffected:F2}, fire {fireDamage:F0}, impact {impactDamage:F0}, from {(UnitRegistry.TryGetUnit(dealerID, out var u) && u != null ? u.unitName : "nobody")}")); } catch { }
-        }
-
-        // the engine switch is a toggle several things in the game can press: note which one it was
-        static void BeforeSwitch(Aircraft __instance)
-        {
-            if (__instance == null || __instance.definition == null || __instance.definition.jsonKey != Key) return; var who = "unknown";
-            foreach (var f in new System.Diagnostics.StackTrace().GetFrames()) { var t = f.GetMethod()?.DeclaringType?.FullName ?? ""; if (t.StartsWith("PilotPlayerState")) { who = "Toggle Engine key"; break; } if (t.StartsWith("RadialMenu")) { who = "radial menu"; break; } if (t.StartsWith("BootHandler")) { who = "start-up"; break; } }
-            var s = __instance.GetComponent<Systems>(); if (s != null) s.Switched(who);
-        }
 
         static void AfterAircraftAwake(Aircraft __instance)
         {
@@ -253,13 +230,13 @@ namespace WraithHelper
         {
             try
             {
-                fans = All<Turbofan>(); burners.Clear(); flames.Clear(); slats.Clear(); ramps.Clear(); spin.Clear(); rams.Clear(); hurt = null; off = null;
+                fans = All<Turbofan>(); burners.Clear(); flames.Clear(); slats.Clear(); ramps.Clear(); spin.Clear(); rams.Clear();
                 foreach (var n in All<JetNozzle>()) { foreach (var b in (Array)Burners.GetValue(n)) burners.Add(b); if (!cold.ContainsKey(n)) cold.Add(n, new Vector2((float)HeatLow.GetValue(n), (float)HeatHigh.GetValue(n))); }
                 if (burners.Count > 0) { var t = burners[0].GetType(); heat = AccessTools.Field(t, "temperature"); glow = AccessTools.Field(t, "flameBrightness"); from = AccessTools.Field(t, "throttleStart"); }
                 things = All<Transform>(); panes = null; foreach (var t in things) if (t.name.StartsWith("flameMount")) flames.Add(new KeyValuePair<Transform, Vector3>(t, t.localScale));
                 eyes = All<TargetDetector>().FirstOrDefault(d => d.GetType() == typeof(TargetDetector));
                 if (eyes != null) { eyeRange = (float)SightRange.GetValue(eyes); eyeZoom = (float)Zoom.GetValue(eyes); }
-                Flames(); legs = All<LandingGear>(); broken = new bool[legs.Length]; parts = All<UnitPart>();
+                Flames(); legs = All<LandingGear>(); parts = All<UnitPart>();
                 if (burners.Count > 0) Engines(); Parts(); See.Join(plane, things);
                 Helper.Say.LogInfo($"plane found: {fans.Length} engines, {blue.Count} ramjet flames, {burners.Count} afterburners, {flames.Count} flames, {slats.Count} vents, {ramps.Count} ramps, {spin.Count} fans, {parts.Length} parts, eyes {(eyes != null ? "yes" : "no")}");
             }
@@ -273,13 +250,13 @@ namespace WraithHelper
             Animate(); Glass();
             if (Time.time < next) return; next = Time.time + .05f;
             float mach = plane.speed / Mathf.Max(1f, LevelInfo.GetSpeedOfSound(plane.transform.position.y - Datum.originPosition.y));
-            ram = Mathf.MoveTowards(ram, !plane.Ignition ? 0f : Helper.Test.Value && GameManager.IsLocalAircraft(plane) ? 1f : Mathf.InverseLerp(Helper.Fair(plane, Helper.RamStart), Mathf.Max(Helper.Fair(plane, Helper.RamStart) + .05f, Helper.Fair(plane, Helper.RamFull)), mach), .025f);
+            ram = Mathf.MoveTowards(ram, !plane.Ignition ? 0f : Mathf.InverseLerp(Helper.Fair(plane, Helper.RamStart), Mathf.Max(Helper.Fair(plane, Helper.RamStart) + .05f, Helper.Fair(plane, Helper.RamFull)), mach), .025f);
             Engines(); Tyres();
             // lit right at the start speed; out a little below it, so holding that speed does not switch them on and off
             if (!lit && ram > .01f) { lit = true; Tell("Ramjets lit"); } else if (lit && ram <= 0f && (!plane.Ignition || mach < Helper.Fair(plane, Helper.RamStart) - .06f)) { lit = false; Tell("Back on turbofans"); }
             Signature(); Shockwave(mach); Skin(mach);
             Lights();
-            if (Time.time > look) { look = Time.time + 1f; Camera_(); Watch(); Record(mach); try { Heat(); } catch (Exception e) { if (!heatTold) { heatTold = true; Helper.Say.LogWarning("heat sensor: " + e); } } }
+            if (Time.time > look) { look = Time.time + 1f; Camera_(); Watch(); try { Heat(); } catch (Exception e) { if (!heatTold) { heatTold = true; Helper.Say.LogWarning("heat sensor: " + e); } } }
         }
 
         // ---------------------------------------------------------------- heat from air friction
@@ -296,7 +273,7 @@ namespace WraithHelper
 
         // ---------------------------------------------------------------- finding others by their heat, and being found by it
         // Both work the way the game's own passive radar tracker does: the machine that runs the match reports the position to the side that saw it, and the contact fades a few seconds after it is lost.
-        static readonly FieldInfo Sources = AccessTools.Field(typeof(Unit), "IRSources"); bool heatTold, spotted; UnitPart sensor; float spottedAt = -999f; readonly HashSet<PersistentID> warm = new HashSet<PersistentID>();
+        static readonly FieldInfo Sources = AccessTools.Field(typeof(Unit), "IRSources"); bool heatTold, spotted; UnitPart sensor; float spottedAt = -999f;
         public const float Reach = 10000f, Farthest = 60000f, Cone = 60f; static readonly HashSet<string> Hunters = new HashSet<string> { "Fighter1", "SmallFighter1", "Multirole1" };      // FS-12 Revoker, FS-20 Vortex, KR-67 Ifrit: the only ones that would carry a heat sensor
         void Heat()
         {
@@ -313,12 +290,11 @@ namespace WraithHelper
                 bool Clear() { if (clear == null) clear = !Physics.Linecast(at, other.transform.position, PhysicsLayers.StaticsMask); return clear.Value; }
                 if (works && Vector3.Angle(plane.transform.forward, to) < Cone && far < Mathf.Min(Farthest, Reach * Mathf.Sqrt(Glow(other, to / far))) * Helper.Fair(plane, Helper.HeatSense) * sees && Clear())
                 {
-                    if (warm.Add(other.persistentID) && mine) notes.Append("  heat sensor found: " + other.definition.unitName + " at " + (far / 1000f).ToString("F0") + " km\n");
                     if (plane.IsServer) side.CmdUpdateTrackingInfo(other.persistentID);
                 }
                 if (far < seen && other.definition != null && Hunters.Contains(other.definition.jsonKey) && Vector3.Angle(other.transform.forward, -to) < Cone && Clear()) { now = true; if (plane.IsServer) other.NetworkHQ.CmdUpdateTrackingInfo(plane.persistentID); }
             }
-            if (now) { if (!spotted && Time.time - spottedAt > 20f) { Tell("Spotted by heat"); if (mine) notes.Append("  spotted by heat, skin heat " + hot.ToString("F1") + "\n"); } spottedAt = Time.time; }
+            if (now) { if (!spotted && Time.time - spottedAt > 20f) { Tell("Spotted by heat"); } spottedAt = Time.time; }
             spotted = now;
         }
 
@@ -330,48 +306,20 @@ namespace WraithHelper
             return best;
         }
 
-        // ---------------------------------------------------------------- flight record, one line a second while you fly it: BepInEx/SB31_Wraith_flight.txt
-        static readonly string LogFile = System.IO.Path.Combine(BepInEx.Paths.BepInExRootPath, "SB31_Wraith_flight.txt"); static bool fresh = true;
-        bool opened; SwingWingController wings; LandingGear[] legs; bool[] broken; readonly System.Text.StringBuilder notes = new System.Text.StringBuilder(); int lines; float topMach;
-        void Record(float mach)
-        {
-            try
-            {
-                if (!Helper.Log_.Value) { notes.Length = 0; return; } if (!GameManager.IsLocalAircraft(plane)) return;
-                if (wings == null) wings = GetComponent<SwingWingController>();
-                if (!opened) { opened = true; System.IO.File.AppendAllText(LogFile, (fresh ? "" : "\n") + "SB-31 Wraith flight, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\ntime  alt_m  kmh  mach  throttle  thrust_kN  mass_kg  fuel  ramjet  tips_wanted  tips_deg  vents  gear  rcs  engines  g  tip_bend  nose_bend  aoa  tip_lift  added_drag  inner_bend  skin_heat\n"); fresh = false; }
-                for (int i = 0; i < legs.Length; i++) if (!broken[i] && legs[i] != null && !legs[i].enabled && plane.gearState == LandingGear.GearState.LockedExtended) { broken[i] = true; notes.Append("  leg broke or stopped: " + legs[i].name + " at " + (plane.speed * 3.6f).ToString("F0") + " km/h\n"); }
-                if (hurt == null) { hurt = parts.Select(x => x.hitPoints).ToArray(); }
-                for (int i = 0; i < parts.Length; i++) if (parts[i] != null && parts[i].hitPoints < hurt[i] - .5f) { notes.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "  damage: {0} {1:F0} to {2:F0}, up to {3:F1} g\n", parts[i].name, hurt[i], parts[i].hitPoints, hardest / 9.81f); hurt[i] = parts[i].hitPoints; }
-                if (off == null) off = new bool[parts.Length];
-                for (int i = 0; i < parts.Length; i++) if (!off[i] && (parts[i] == null || parts[i].IsDetached())) { off[i] = true; notes.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "  came off: {0}, health {1:F0}, up to {2:F1} g\n", parts[i] != null ? parts[i].name : "a destroyed part", parts[i] != null ? parts[i].hitPoints : hurt[i], hardest / 9.81f); }
-                float folded = wings != null ? wings.GetWingAngle() : 0f;
-                if (!measured && folded < .1f) { measured = true; tip = parts.FirstOrDefault(x => x.name == "wing2_L"); front = parts.FirstOrDefault(x => x.name == "nose"); inner = parts.FirstOrDefault(x => x.name == "wing1_L"); var root = Quaternion.Inverse(plane.transform.rotation); if (tip != null) tipRest = root * tip.transform.rotation; if (front != null) frontRest = root * front.transform.rotation; if (inner != null) innerRest = root * inner.transform.rotation; }
-                var c = plane.GetInputs(); float kn = 0; foreach (var f in fans) if (f != null) kn += f.GetThrust() / 1000f; topMach = Mathf.Max(topMach, mach);
-                notes.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "{0:F0}  {1:F0}  {2:F0}  {3:F2}  {4:F2}  {5:F0}  {6:F0}  {7:F2}  {8:F2}  {9:F2}  {10:F1}  {11:F2}  {12}  {13:F4}  {14}  {15:F1}  {16:F1}  {17:F1}  {18:F2}  {19:F2}  {20:F1}  {21:F1}  {22:F1}\n", Time.timeSinceLevelLoad, plane.transform.position.y - Datum.originPosition.y, plane.speed * 3.6f, mach, c.throttle, kn, plane.GetMass(), plane.GetFuelLevel(), ram, c.customAxis1, wings != null ? wings.GetWingAngle() : -1f, slats.Count > 0 ? slats[0].amount : -1f, plane.gearState, plane.RCS, plane.Ignition ? "on" : "OFF", hardest / 9.81f, measured ? Bend(tip, tipRest, folded) : -1f, measured ? Bend(front, frontRest, 0f) : -1f, Aoa(), liftOn, slowing, measured ? Bend(inner, innerRest, 0f) : -1f, skin * Helper.Fair(plane, Helper.SkinHeat)); hardest = 0f;
-                if (++lines % 5 == 0) Flush();
-            }
-            catch (Exception e) { Helper.Say.LogWarning("flight record: " + e.Message); }
-        }
+        SwingWingController wings; LandingGear[] legs;
         static readonly FieldInfo Works = AccessTools.Field(typeof(Turbofan), "operable"), Fuelled = AccessTools.Field(typeof(Turbofan), "hasFuel"), Thinnest = AccessTools.Field(typeof(Turbofan), "minDensity");
-        int hits; float hitsUntil;
-        public void Hit(string what) { if (Time.time > hitsUntil) { hitsUntil = Time.time + 1f; hits = 0; } if (++hits > 25) return; notes.Append("  ").Append(Time.timeSinceLevelLoad.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)).Append(' ').Append(what).Append('\n'); }
-        string presser = "unknown", state = ""; public void Switched(string who) { presser = who; notes.Append("  engine switch pressed by: " + who + ", engines were " + (plane != null && plane.Ignition ? "on" : "off") + "\n"); }
-        // how far the left tip and the nose are bent away from where they belong, for the flight record
-        UnitPart tip, front, inner; Quaternion tipRest, frontRest, innerRest; bool measured;
-        float Aoa() { if (plane.rb == null) return 0f; var v = plane.transform.InverseTransformDirection(plane.rb.linearVelocity); return v.sqrMagnitude < 100f ? 0f : Mathf.Atan2(-v.y, v.z) * Mathf.Rad2Deg; }
-        float Bend(UnitPart p, Quaternion rest, float less) => p == null || p.IsDetached() ? -1f : Mathf.Abs(Quaternion.Angle(rest, Quaternion.Inverse(plane.transform.rotation) * p.transform.rotation) - less);
+        string state = "";
         // says so when the engines stop in the air, and why
         void Watch()
         {
             if (!GameManager.IsLocalAircraft(plane) || fans == null || fans.Length == 0) return; int dead = fans.Count(f => f == null || !(bool)Works.GetValue(f));
-            string now = !plane.Ignition ? "Engines switched off (" + presser + ")" : dead == fans.Length ? "All engines destroyed" : plane.GetFuelLevel() <= 0f || fans.All(f => f == null || !(bool)Fuelled.GetValue(f)) ? "Engines out of fuel" : fans[0] != null && plane.airDensity <= (float)Thinnest.GetValue(fans[0]) ? "Engines out: air too thin" : dead > 0 ? dead + " engine" + (dead > 1 ? "s" : "") + " destroyed" : "running";
-            if (now == state) return; bool first = state == ""; state = now; notes.Append("  engines: " + now + "\n"); if (!first && plane.radarAlt > 20f) Tell(now == "running" ? "Engines running" : now);
+            string now = !plane.Ignition ? "Engines switched off" : dead == fans.Length ? "All engines destroyed" : plane.GetFuelLevel() <= 0f || fans.All(f => f == null || !(bool)Fuelled.GetValue(f)) ? "Engines out of fuel" : fans[0] != null && plane.airDensity <= (float)Thinnest.GetValue(fans[0]) ? "Engines out: air too thin" : dead > 0 ? dead + " engine" + (dead > 1 ? "s" : "") + " destroyed" : "running";
+            if (now == state) return; bool first = state == ""; state = now; if (!first && plane.radarAlt > 20f) Tell(now == "running" ? "Engines running" : now);
         }
-        UnitPart[] parts; float[] hurt; bool[] off; float hardest; Vector3 before;
+        UnitPart[] parts; Vector3 before;
         void FixedUpdate()
         {
-            var b = plane != null ? plane.rb : null; if (b == null) return; var pull = (b.linearVelocity - before) / Time.fixedDeltaTime - Physics.gravity; hardest = Mathf.Max(hardest, pull.magnitude); before = b.linearVelocity;
+            var b = plane != null ? plane.rb : null; if (b == null) return; var pull = (b.linearVelocity - before) / Time.fixedDeltaTime - Physics.gravity; before = b.linearVelocity;
             try { Stiffen(); } catch (Exception e) { if (!weldTold) { weldTold = true; Helper.Say.LogWarning("outer wings: " + e); } }
             try { Slow(b, pull); } catch (Exception e) { if (!slowTold) { slowTold = true; Helper.Say.LogWarning("drag: " + e.Message); } }
         }
@@ -431,8 +379,6 @@ namespace WraithHelper
             slowing = Mathf.Min(slowing, 25f); if (!(slowing > .001f)) return; var push = v * (-slowing / speed);
             foreach (var x in bodies) if (x != null) x.AddForce(push, ForceMode.Acceleration);
         }
-        void Flush() { if (!Helper.Log_.Value) notes.Length = 0; if (notes.Length == 0) return; System.IO.File.AppendAllText(LogFile, notes.ToString()); notes.Length = 0; }
-        void OnDestroy() { try { if (topMach > 0f) notes.Append("  fastest: Mach " + topMach.ToString("F2") + "\n"); Flush(); } catch { } }
 
         void Engines()
         {
@@ -474,12 +420,12 @@ namespace WraithHelper
         float fire;      // 0 to 1 as the ramjets catch: a small blue flame straight away, which then grows with speed
         void Burn()
         {
-            if (blue.Count == 0) return; float s = Mathf.SmoothStep(0f, 1f, ram); fire = Mathf.MoveTowards(fire, lit ? 1f : 0f, Time.deltaTime * 1.2f); float show = fire * Mathf.Lerp(.25f, 1f, ram); var c = plane.GetInputs(); float throttle = c != null ? c.throttle : 0f; bool test = Helper.Test.Value && GameManager.IsLocalAircraft(plane);
+            if (blue.Count == 0) return; float s = Mathf.SmoothStep(0f, 1f, ram); fire = Mathf.MoveTowards(fire, lit ? 1f : 0f, Time.deltaTime * 1.2f); float show = fire * Mathf.Lerp(.25f, 1f, ram); var c = plane.GetInputs(); float throttle = c != null ? c.throttle : 0f;
             float glow = Helper.BlueGlow.Value / Mathf.Max(.02f, Mathf.Pow(2f, See.Exposure())), swell = Mathf.InverseLerp(.4f, .05f, plane.airDensity);      // it spreads out in thin air
             foreach (var b in blue)
             {
                 if (b.flame == null) continue;
-                bool runs = plane.Ignition && b.fan != null && (bool)Works.GetValue(b.fan) && plane.GetFuelLevel() > 0f; float want = !runs ? 0f : test && throttle > .05f ? Mathf.Lerp(.4f, 1f, Mathf.InverseLerp(.1f, 1f, throttle)) : (float)Burning.GetValue(b.burner);
+                bool runs = plane.Ignition && b.fan != null && (bool)Works.GetValue(b.fan) && plane.GetFuelLevel() > 0f; float want = !runs ? 0f : (float)Burning.GetValue(b.burner);
                 b.amount = Mathf.MoveTowards(b.amount, want, Time.deltaTime * 3f); float level = b.amount * show; bool on = level > .01f; if (b.flame.enabled != on) b.flame.enabled = on;
                 if (on) { b.m.SetVector(FlameId, new Vector4(Mathf.Clamp01(level), glow * (.94f + .12f * Mathf.PerlinNoise1D(Time.time * 22f + b.t.position.x)), Time.time % 600f, swell)); b.t.localScale = new Vector3(1f, 1f, Helper.RamLength.Value * Mathf.Lerp(.4f, 1f, level) * (1f + .05f * Mathf.PerlinNoise1D(Time.time * 15f))); }
                 if (b.pipe == null) continue; if (b.pm == null) { b.pm = b.pipe.material; b.warm = b.pm.HasProperty(EmitMap) ? b.pm.GetTexture(EmitMap) : null; }

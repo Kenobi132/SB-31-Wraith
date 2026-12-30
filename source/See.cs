@@ -17,7 +17,7 @@ namespace WraithHelper
     internal static class See
     {
         internal enum Style { WhiteHot, PlainColour }
-        static ConfigEntry<bool> On, Always; static ConfigEntry<Style> Picture; static ConfigEntry<float> Bright, Gather_, Outline, Sky, Lines, Haze, Glare, Steep; static Light sun;
+        static ConfigEntry<bool> On; static ConfigEntry<Style> Picture; static ConfigEntry<float> Bright, Gather_, Outline, Sky, Lines, Haze, Glare, Steep; static Light sun;
 
         // how much of the view the plane blocks, 0 to 9: rows from straight down to straight up, columns from behind over the left, front and right to behind, every 10 degrees. Worked out from the model, then made keener at the legs and behind, where it should always open up
         static readonly string[] Blocked = {
@@ -66,7 +66,6 @@ namespace WraithHelper
             Haze = c.Bind("See-through view", "Haze cut", 1f, new ConfigDescription("How strongly far, hazy ground is brought out.", new AcceptableValueRange<float>(0f, 3f)));
             Glare = c.Bind("See-through view", "Water glare cut", 1f, new ConfigDescription("How far the sun's reflection on water is held down. 0 leaves it as bright as it is.", new AcceptableValueRange<float>(0f, 1f)));
             Steep = c.Bind("See-through view", "Look-down angle", 40f, new ConfigDescription("Straight ahead, how many degrees down you must look before the plane turns see-through. The middle of the main screen is about 26 down, its lower edge about 35. Past the edges of the screen it quickly takes less.", new AcceptableValueRange<float>(15f, 70f)));
-            Always = c.Bind("See-through view", "Always on", false, "For testing. Goes back off when the game restarts."); Always.Value = false;
         }
 
         // called for each Wraith as it appears; only the one you sit in is ever used
@@ -118,7 +117,7 @@ namespace WraithHelper
             if (!mine) { if (fade > 0f || farWas >= 0f) { fade = 0f; Far(false); } wanted = false; plane = null; return; }
             if (plane != a) Sit(a); cockpit = m.cockpitCamRender;
             var body = a.cockpit != null ? a.cockpit.transform : a.transform; var gaze = body.InverseTransformDirection(m.mainCamera.transform.forward); float block = Block(gaze);
-            wanted = Always.Value || (wanted ? block > .32f && Below(gaze, 5f) : block > .52f && Below(gaze, 0f));
+            wanted = wanted ? block > .32f && Below(gaze, 5f) : block > .52f && Below(gaze, 0f);
             fade = Mathf.MoveTowards(fade, wanted ? 1f : 0f, Time.unscaledDeltaTime / .3f); Far(fade > 0f); if (fade <= 0f) return;
             if (Time.unscaledTime > nextList) { nextList = Time.unscaledTime + 1f; Collect(); Sun(); }
             if (Picture.Value == Style.WhiteHot && Time.unscaledTime > nextUnits) { nextUnits = Time.unscaledTime + .2f; Warm(m.mainCamera); }
