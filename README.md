@@ -83,8 +83,6 @@ dotnet build -c Release -p:GameDir="C:\Program Files (x86)\Steam\steamapps\commo
 - [BepInEx](https://github.com/BepInEx/BepInEx) and [Harmony](https://github.com/pardeike/Harmony)
 - Nuclear Option by Shockfront Studios
 
-**Made with AI help.** The design, direction and flight testing are mine. The 3D model, textures, start-up music and code were made with Claude, an AI assistant.
-
 The model, textures and sound are original. No files from the game are included. This is an unofficial fan project and is not connected to Shockfront Studios. The aircraft and its maker are fictional.
 
 ## License
