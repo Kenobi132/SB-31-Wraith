@@ -1,0 +1,12 @@
+Title: SB-31 Wraith 1.0.0
+Tag:   v1.0.0
+
+First public release.
+
+The SB-31 Wraith is a two-seat stealth and reconnaissance aircraft that tops out at Mach 4.8. It has four turbine-ramjet engines, wingtips that fold near Mach 3, a see-through cockpit, two new nuclear bombs and three skins.
+
+To install: put both files from the zip into BepInEx\plugins. You need BepInEx 5 and Blueprinter 2.2.2 or newer.
+
+Made for game version 0.35.4. Multiplayer and AI pilots have had little testing, so please report anything odd.
+
+Made with AI help.
