@@ -130,7 +130,6 @@ The release DLL also has the aircraft file packed inside it, where Blueprinter f
 
 - SB-31 Wraith by Kenobi ([JoshHoover2021](https://github.com/JoshHoover2021))
 - [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases) by nikkorap, which loads the aircraft into the game
-- [A-55B Evictor](https://github.com/MangoHabanero99/A55B-Evictor) by MangoHabanero99, for the idea of building modded aircraft alongside the game's own bombers
 - [NOMultiCrewTogether](https://github.com/pirate0r/NOMultiCrewTogether) by pirate0r, which lets a friend fly in the second seat
 - [BepInEx](https://github.com/BepInEx/BepInEx) and [Harmony](https://github.com/pardeike/Harmony)
 - Nuclear Option by Shockfront Studios
