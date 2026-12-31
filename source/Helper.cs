@@ -22,7 +22,7 @@ namespace WraithHelper
     public class Helper : BaseUnityPlugin
     {
         public const string Key = "SB31_Wraith", After = "CargoJet1";
-        internal static ConfigEntry<float> BlueGlow, OrangeHeat, OrangeGlow, RamStart, RamFull, RamLength, RamFuel, DryFuel, TipLift, TipSave, TipDrag, FastDrag, TurnDrag, SkinHeat, HeatSense, HeatSeen, Soft;
+        internal static ConfigEntry<float> BlueGlow, OrangeHeat, OrangeGlow, RamStart, RamFull, RamPush, RamLength, RamFuel, DryFuel, TipLift, TipSave, TipDrag, FastDrag, TurnDrag, SkinHeat, HeatSense, HeatSeen, Soft;
         internal static ConfigEntry<bool> Message, Solid;
         internal static BepInEx.Logging.ManualLogSource Say;
 
@@ -37,8 +37,8 @@ namespace WraithHelper
             BlueGlow = Config.Bind("Ramjet flame", "Glow", 1f, new ConfigDescription("Higher is brighter.", new AcceptableValueRange<float>(.2f, 4f)));
             RamLength = Config.Bind("Ramjet flame", "Length", 1f, new ConfigDescription("1 is about 13 metres at full afterburner.", new AcceptableValueRange<float>(.4f, 2.5f)));
             TipLift = Config.Bind("Wing tips", "Extra lift when folded", 60f, new ConfigDescription("Square metres of extra lifting area, from the shockwave caught under the wing. Builds up between Mach 1.5 and 2.5.", new AcceptableValueRange<float>(0f, 150f)));
-            TipSave = Config.Bind("Wing tips", "Drag saved when folded", .5f, new ConfigDescription("0.5 halves the drag of the airframe. Builds up between Mach 2.5 and 3.5.", new AcceptableValueRange<float>(0f, .8f)));
-            TipDrag = Config.Bind("Wing tips", "Extra drag when flat", 1.5f, new ConfigDescription("1.5 is two and a half times the drag. Builds up between Mach 2.5 and 3.5.", new AcceptableValueRange<float>(0f, 4f)));
+            TipSave = Config.Bind("Wing tips", "Drag saved when folded", .5f, new ConfigDescription("How much less drag there is with the tips folded. Builds up between Mach 2.5 and 3.5.", new AcceptableValueRange<float>(0f, .8f)));
+            TipDrag = Config.Bind("Wing tips", "Extra drag when flat", 1.5f, new ConfigDescription("How hard flat tips hold you back. Builds up between Mach 2.95 and 3.5, which is when they fold by themselves.", new AcceptableValueRange<float>(0f, 4f)));
             Solid = Config.Bind("Wing tips", "Solid outer wings", true, "Makes the folding part of each wing one solid piece with the rest of the wing, so it does not bend or wobble. Turning this off takes effect the next time you spawn.");
             FastDrag = Config.Bind("Drag", "High-speed drag", 1f, new ConfigDescription("Extra air drag above Mach 2.6, and more of it when the engines are throttled back or out. 1 tops out near Mach 4.6 at 22,500 m and Mach 4.8 at 24,000 to 26,000 m.", new AcceptableValueRange<float>(0f, 3f)));
             TurnDrag = Config.Bind("Drag", "Turning drag", 1f, new ConfigDescription("How much speed hard turns cost. It grows with the square of the g.", new AcceptableValueRange<float>(0f, 3f)));
@@ -50,6 +50,7 @@ namespace WraithHelper
             RamFull = Config.Bind("Ramjet", "Fully on ramjet at Mach", 3f, "Where the change-over is complete.");
             DryFuel = Config.Bind("Ramjet", "Turbofan fuel per engine", 1.7f, "kg a second at full throttle, without afterburner.");
             RamFuel = Config.Bind("Ramjet", "Ramjet fuel per engine", 4.2f, "kg a second at full throttle, without afterburner.");
+            RamPush = Config.Bind("Ramjet", "Push through the change-over", 1f, new ConfigDescription("Extra thrust from about Mach 1 to 3.3, most of it near Mach 2, so the plane does not get stuck while the ramjets take over. Only above 7,000 m, and full from 12,000 m. 1 is up to 78% more. 0 turns it off.", new AcceptableValueRange<float>(0f, 1.5f)));
             Message = Config.Bind("Ramjet", "Show a message when they light", true, "");
             See.Settings(Config);
             var h = new Harmony("sb31.wraith.helper"); int n = 0;
@@ -380,10 +381,15 @@ namespace WraithHelper
             foreach (var x in bodies) if (x != null) x.AddForce(push, ForceMode.Acceleration);
         }
 
+        static readonly AnimationCurve Push = Line(.95f, 0f, 1.3f, .22f, 1.6f, .42f, 1.9f, .68f, 2.05f, .78f, 2.2f, .7f, 2.6f, .36f, 3f, .1f, 3.35f, 0f);
+        static readonly FieldInfo Static = AccessTools.Field(typeof(Turbofan), "staticThrust"); readonly Dictionary<Turbofan, float> full = new Dictionary<Turbofan, float>();
         void Engines()
         {
             float fuel = Mathf.Lerp(Helper.Fair(plane, Helper.DryFuel), Helper.Fair(plane, Helper.RamFuel), ram), s = Mathf.SmoothStep(0f, 1f, ram);
             foreach (var f in fans) if (f != null) FuelMax.SetValue(f, fuel);
+            // Between the turbofans fading and the ramjets getting going there was a hole in the thrust around Mach 2, and crossing it took minutes. Both help each other through it. Nothing changes down low or above Mach 3.35
+            float high = plane.transform.position.y - Datum.originPosition.y, push = 1f + Helper.Fair(plane, Helper.RamPush) * Push.Evaluate(plane.speed / Mathf.Max(1f, LevelInfo.GetSpeedOfSound(high))) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(7000f, 12000f, high));
+            foreach (var f in fans) if (f != null) { if (!full.TryGetValue(f, out var t0)) full[f] = t0 = (float)Static.GetValue(f); Static.SetValue(f, t0 * push); }
             // the normal orange flame fades out as the ramjets take over
             float t = Mathf.Lerp(.9f, .8f, s);
             foreach (var b in burners) { heat.SetValue(b, Helper.OrangeHeat.Value); glow.SetValue(b, Helper.OrangeGlow.Value * (1f - s)); from.SetValue(b, t); }
@@ -538,18 +544,20 @@ namespace WraithHelper
         }
 
         // Tips down, the plane rides its own shockwave: more lift from under the wing, and less drag. Tips flat, it pays for it at high speed.
+        // The wheels set the drag of the three parts they hang from. The tips are balanced for those numbers, so they are used whether the wheels are up or down when the plane appears.
         // The lift is shared out so that the balance stays where it is with the tips down.
         class Share { public AeroPart part; public float lift, drag, liftNow, dragNow; }
-        List<Share> shares; float riding, liftOn; bool told; static readonly FieldInfo DragArea = AccessTools.Field(typeof(AeroPart), "dragArea");
+        List<Share> shares; float riding, liftOn; bool told; static readonly FieldInfo DragArea = AccessTools.Field(typeof(AeroPart), "dragArea"), GearOn = AccessTools.Field(typeof(LandingGear), "attachedPart"), GearDrag = AccessTools.Field(typeof(LandingGear), "extendedDrag");
         void Shockwave(float mach)
         {
             if (wings == null || parts == null) return;
             if (shares == null)
             {
                 shares = new List<Share>(); var root = GetComponent<AeroPart>();
-                foreach (var u in parts) { var p = u as AeroPart; if (p == null) continue; float l = p == root ? 16f / 60f : p.name.StartsWith("wingroot_") ? 14f / 60f : p.name.StartsWith("wing1_") ? 8f / 60f : 0f; shares.Add(new Share { part = p, lift = l, drag = (float)DragArea.GetValue(p) }); }
+                var down = new Dictionary<AeroPart, float>(); foreach (var g in All<LandingGear>()) if (GearOn.GetValue(g) is AeroPart on) down[on] = (float)GearDrag.GetValue(g);
+                foreach (var u in parts) { var p = u as AeroPart; if (p == null) continue; float l = p == root ? 16f / 60f : p.name.StartsWith("wingroot_") ? 14f / 60f : p.name.StartsWith("wing1_") ? 8f / 60f : 0f; shares.Add(new Share { part = p, lift = l, drag = down.TryGetValue(p, out var with) ? with : (float)DragArea.GetValue(p) }); }
             }
-            float fold = Mathf.Clamp01(wings.GetWingAngle() / 40f), lift = fold * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.5f, 2.5f, mach)), fast = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2.5f, 3.5f, mach)), drag = fast * Mathf.Lerp(Helper.Fair(plane, Helper.TipDrag), -Helper.Fair(plane, Helper.TipSave), fold);
+            float fold = Mathf.Clamp01(wings.GetWingAngle() / 40f), lift = fold * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.5f, 2.5f, mach)), fast = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2.5f, 3.5f, mach)), flat = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2.95f, 3.5f, mach)), drag = flat * (1f - fold) * Helper.Fair(plane, Helper.TipDrag) - fast * fold * Helper.Fair(plane, Helper.TipSave);      // flat tips only start to hold the plane back once they begin to fold
             foreach (var x in shares)
             {
                 if (x.part == null || x.part.IsDetached()) continue; float l = lift * Helper.Fair(plane, Helper.TipLift) * x.lift, d = drag * x.drag;

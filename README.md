@@ -2,9 +2,27 @@
 
 A two-seat stealth and reconnaissance aircraft for [Nuclear Option](https://store.steampowered.com/app/2168680/Nuclear_Option/). It flies high and fast behind the front, finds radars and missile sites without giving itself away, and destroys them.
 
+[![Watch the SB-31 Wraith trailer on YouTube](images/trailer.jpg)](https://youtu.be/I2_S0dfwB7w)
+
 ![The three skins: Night Shadow, Grey Ghost and Red Wraith](images/skins.png)
 
 It is an original design, built by PALA. Both factions can buy it at rank 5 for $250 million, and it needs a medium or large hangar.
+
+## Screenshots
+
+![The loadout screen with a Night Shadow Wraith on the runway](images/shot-loadout.jpg)
+
+*Picking a loadout: two weapon bays, plus one slot in the nose and one in the belly.*
+
+![Two cockpit views side by side: looking ahead, and looking down through the floor at an airfield](images/shot-see-through.jpg)
+
+*Look ahead and it is a normal cockpit. Look down and the floor and walls disappear, showing the airfield below in infrared.*
+
+| ![A nuclear fireball on the ground below a Wraith](images/shot-blast.jpg) | ![Red Wraith parked on the runway, seen from behind](images/shot-red-wraith.jpg) |
+|:---:|:---:|
+| *Drop it from high up and keep going. You want to be far away by now.* | *Red Wraith getting ready to go.* |
+| ![The underside of a Wraith with afterburners on](images/shot-underside.jpg) | ![A Wraith with blue flames above the clouds](images/shot-ramjets.jpg) |
+| *Four engines in one box. The jagged panels are the weapon bays and wheel doors.* | *The ramjets taking over. The flames turn from orange to blue.* |
 
 ## Brochure
 
@@ -38,6 +56,7 @@ Made for game version 0.35.4.
 | Radar cross-section | 0.001, or 0.005 with the wingtips folded |
 
 - **Engines:** four turbofans that become ramjets. The ramjets light at Mach 2 and have fully taken over by Mach 3, when the flames turn blue.
+- **Getting up to speed:** climb to about 13,000 m at full throttle and keep it there. The engines push hardest through the change-over above 12,000 m, and Mach 2 to Mach 3 takes under a minute. Below about 10,000 m the air is too thick to reach Mach 3.
 - **Wingtips:** they fold down 40° by themselves close to Mach 3. That adds lift and cuts drag, but makes the Wraith easier to see on radar. You can also fold them by hand with the game's *Custom Axis 1* control.
 - **Heat:** speed heats the skin. Up to Mach 3 you stay cool enough to hide. Faster than that, an FS-12, FS-20 or KR-67 pointed roughly your way can spot you from 11 km at Mach 3.5 and up to 26 km at Mach 4.8.
 - **No radar and no gun.** It finds enemy radars by listening, and hot engines with a heat sensor in the nose.
