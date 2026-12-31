@@ -32,15 +32,15 @@ It is an original design, built by PALA. Both factions can buy it at rank 5 for 
 
 ## Install
 
-**With the mod manager (NOMM):** search for *SB-31 Wraith* and install it. Blueprinter comes with it.
+**With the mod manager (NOMM):** search for *SB-31 Wraith* and install it. Blueprinter comes with it, and updates show up there too.
 
 **By hand:**
 
 1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) and [Blueprinter 2.2.2](https://github.com/nikkorap/NOBlueprinter-Releases/releases) or newer.
-2. Download `SB-31-Wraith_1.0.0.zip` from the [latest release](https://github.com/JoshHoover2021/SB-31-Wraith/releases/latest).
-3. Unzip it into `Nuclear Option\BepInEx\plugins`. Both files are needed: `SB-31 Wraith_1.0.0.nobp` and `SB31_Wraith_Helper.dll`.
+2. Download `SB31_Wraith.dll` from the [latest release](https://github.com/JoshHoover2021/SB-31-Wraith/releases/latest).
+3. Put it in `Nuclear Option\BepInEx\plugins`.
 
-When you update, delete the old Wraith files first. Two copies at once will clash.
+**Updating from 1.0.0 by hand:** delete the old files first. The mod was two files then, `SB-31 Wraith_1.0.0.nobp` and `SB31_Wraith_Helper.dll`, and the old `.nobp` clashes with the new version. The mod manager does this for you if you installed the Wraith from its list.
 
 Made for game version 0.35.4.
 
@@ -73,38 +73,65 @@ It also brings two new nuclear bombs:
 - **GPO-2N**, 500 kt, one in either bay
 - **GPO-4N**, 1 Mt, one in the rear bay only
 
+## In normal missions
+
+You don't need a special mission. In the game's own missions, a side gets a Wraith whenever one of its factories finishes an Alkyon, or a Darkreach if it builds no Alkyons. The bomber is still built too. If a side starts with some of those bombers, it starts with as many Wraiths.
+
+That covers Escalation, Domination, Terminal Control, Cold Front, Supremacy and Breakout (PALA only). Missions that already have Wraiths in them are left alone. AI pilots can fly them as well.
+
+In the settings you can choose which side gets them, or turn it off. In multiplayer, the host's setting counts.
+
+## Flying with a friend
+
+The Wraith has two seats. With [NOMultiCrewTogether](https://github.com/pirate0r/NOMultiCrewTogether) by pirate0r, a friend can take the back seat. It is optional, and everyone in the game needs it, including the host.
+
+Playing the two mods together has had little testing. The Wraith doesn't depend on it, so if something is off in the back seat, turn that mod off and the Wraith flies as usual.
+
 ## Skins
 
 - **Night Shadow:** near-black, with smoked canopy glass
 - **Grey Ghost:** light grey with darker patches, and gold glass
 - **Red Wraith:** black with red edge lines and a red star on each wing, and smoked glass
 
+### Make your own
+
+[![The skin template's part map, with every piece of the aircraft named](images/skin-template.jpg)](https://github.com/JoshHoover2021/SB-31-Wraith/raw/main/skin-template/SB-31-Wraith_Skin_Template.zip)
+
+[Download the skin template](https://github.com/JoshHoover2021/SB-31-Wraith/raw/main/skin-template/SB-31-Wraith_Skin_Template.zip). It has a layered 4096 x 4096 picture, a map of every part, a plain skin to start from, a Blender file for painting straight onto the aircraft, and a step-by-step guide.
+
+You build the skin with [the game's own skin tool](https://github.com/Shockfront-Studios/Nuclear-Option-Mods), and can share it on the Steam Workshop from inside the game. It needs Wraith 1.0.1 or newer.
+
 ## Settings
 
-Press F1 in the game if you have [Configuration Manager](https://github.com/BepInEx/BepInEx.ConfigurationManager), or edit `BepInEx\config\sb31.wraith.helper.cfg`. You can change the see-through view, the flames, the heat rules, fuel use, drag and more.
+Press F1 in the game if you have [Configuration Manager](https://github.com/BepInEx/BepInEx.ConfigurationManager), or edit `BepInEx\config\sb31.wraith.helper.cfg`. You can change the see-through view, the flames, the heat rules, fuel use, drag, who gets Wraiths in normal missions, and more.
 
 In multiplayer, settings that change how the aircraft flies, senses or burns fuel only work for the host. Everyone else flies with the standard values.
 
 ## Known limits
 
-- Multiplayer has had very little testing. Everyone in the game needs the mod.
-- AI pilots can be given the Wraith, but this has had little testing too.
+- Multiplayer has had little testing. Everyone in the game needs the mod.
+- The host should have 1.0.1 or newer. With 1.0.0, the game takes a guest flying a Wraith above about Mach 3 for a cheater and kicks them.
+- AI pilots can fly the Wraith, but this has had little testing too.
 
 If something breaks, open an [issue](https://github.com/JoshHoover2021/SB-31-Wraith/issues) and attach `BepInEx\LogOutput.log`.
 
 ## Source code
 
-The code for `SB31_Wraith_Helper.dll` is in [`source`](source), along with the two shaders that are inside the `.nobp`. To build it you need the .NET 8 SDK and your own copy of the game with BepInEx installed:
+The code for `SB31_Wraith.dll` is in [`source`](source), along with the two shaders that are inside the aircraft file (`.nobp`). To build it you need the .NET 8 SDK and your own copy of the game with BepInEx installed:
 
 ```
 cd source
 dotnet build -c Release -p:GameDir="C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option"
 ```
 
+The release DLL also has the aircraft file packed inside it, where Blueprinter finds it. To pack one in yourself, put the `.nobp` in the `source` folder before you build.
+
 ## Credits
 
 - SB-31 Wraith by Kenobi ([JoshHoover2021](https://github.com/JoshHoover2021))
 - [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases) by nikkorap, which loads the aircraft into the game
+- [A-55B Evictor](https://github.com/MangoHabanero99/A55B-Evictor) by MangoHabanero99, for the idea of building modded aircraft alongside the game's own bombers
+- [NOMultiCrewTogether](https://github.com/pirate0r/NOMultiCrewTogether) by pirate0r, which lets a friend fly in the second seat
 - [BepInEx](https://github.com/BepInEx/BepInEx) and [Harmony](https://github.com/pardeike/Harmony)
 - Nuclear Option by Shockfront Studios
 
@@ -113,3 +140,5 @@ The model, textures and sound are original. No files from the game are included.
 ## License
 
 Anyone can use the code in `source`, under the [MIT License](LICENSE). The aircraft model, textures, skins, pictures and sound are not: please ask before you reuse them or upload them somewhere else.
+
+The exception is the skin template: you're free to use it to make and share skins for the Wraith.

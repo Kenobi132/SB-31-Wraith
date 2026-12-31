@@ -14,11 +14,12 @@ using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
 
-[assembly: AssemblyTitle("SB-31 Wraith")] [assembly: AssemblyProduct("SB-31 Wraith")] [assembly: AssemblyVersion("1.0.0")] [assembly: AssemblyFileVersion("1.0.0")]
+[assembly: AssemblyTitle("SB-31 Wraith")] [assembly: AssemblyProduct("SB-31 Wraith")] [assembly: AssemblyVersion("1.0.1")] [assembly: AssemblyFileVersion("1.0.1")]
 
 namespace WraithHelper
 {
-    [BepInPlugin("sb31.wraith.helper", "SB-31 Wraith", "1.0.0")]
+    [BepInPlugin("sb31.wraith.helper", "SB-31 Wraith", "1.0.1")]
+    [BepInDependency("com.nikkorap.blueprinter", "2.2.2")]      // it takes the aircraft itself (the .nobp) out of this DLL
     public class Helper : BaseUnityPlugin
     {
         public const string Key = "SB31_Wraith", After = "CargoJet1";
@@ -52,7 +53,7 @@ namespace WraithHelper
             RamFuel = Config.Bind("Ramjet", "Ramjet fuel per engine", 4.2f, "kg a second at full throttle, without afterburner.");
             RamPush = Config.Bind("Ramjet", "Push through the change-over", 1f, new ConfigDescription("Extra thrust from about Mach 1 to 3.3, most of it near Mach 2, so the plane does not get stuck while the ramjets take over. Only above 7,000 m, and full from 12,000 m. 1 is up to 78% more. 0 turns it off.", new AcceptableValueRange<float>(0f, 1.5f)));
             Message = Config.Bind("Ramjet", "Show a message when they light", true, "");
-            See.Settings(Config);
+            See.Settings(Config); Stock.Settings(Config);
             var h = new Harmony("sb31.wraith.helper"); int n = 0;
             n += Patch(h, () => AccessTools.Method(typeof(Aircraft), "Awake"), nameof(AfterAircraftAwake), "engines and camera");
             n += Patch(h, () => AccessTools.Method(AccessTools.TypeByName("NuclearOption.PhysicalHUD.PhysicalSpeedGauge"), "Initialize"), nameof(AfterGauge), "overspeed warning");
@@ -74,7 +75,12 @@ namespace WraithHelper
             n += Patch(h, () => AccessTools.Method(typeof(LiveryBehaviour), "SetLivery"), nameof(AfterLivery), "dark canopy glass");
             // a nuclear blast lists everything it can hit, but the game only keeps room for 4096 things; past that, some targets in range would be left out
             try { var room = AccessTools.Field(typeof(Shockwave), "colliderBuffer"); room.SetValue(null, new Collider[32768]); if (((Collider[])room.GetValue(null)).Length != 32768) throw new Exception("the list kept its size"); n++; } catch (Exception e) { Say.LogWarning("room for big blasts not active: " + e.Message); }
-            Say.LogInfo("ready, " + n + " of 18 parts active");
+            try { h.Patch(AccessTools.Method(typeof(Factory), "Produce"), prefix: new HarmonyMethod(typeof(Stock), nameof(Stock.BeforeProduce)), postfix: new HarmonyMethod(typeof(Stock), nameof(Stock.AfterProduce))); n++; } catch (Exception e) { Say.LogWarning("Wraiths from factories not active: " + e.Message); }
+            try { h.Patch(AccessTools.Method(typeof(FactionHQ), "OnMissionLoad"), postfix: new HarmonyMethod(typeof(Stock), nameof(Stock.AfterLoad))); n++; } catch (Exception e) { Say.LogWarning("Wraiths at the start of missions not active: " + e.Message); }
+            try { h.Patch(AccessTools.Method(typeof(NuclearOption.NetworkTransforms.ClientAuthChecks_Simple), "ValidateInternal"), transpiler: new HarmonyMethod(typeof(Online), nameof(Online.Raise))); n++; } catch (Exception e) { Say.LogWarning("guests may be kicked above 900 m/s: " + e.Message); }
+            try { h.Patch(AccessTools.Method(typeof(AIPilotTakeoffState), "FixedUpdateState"), prefix: new HarmonyMethod(typeof(Online), nameof(Online.NoRunway)), postfix: new HarmonyMethod(typeof(Online), nameof(Online.PutBack))); n++; } catch (Exception e) { Say.LogWarning("AI take-off errors not silenced: " + e.Message); }
+            try { h.Patch(AccessTools.Method(typeof(NuclearOption.ModScripts.Impl.AircraftLiveryMod), "TryGetItem"), prefix: new HarmonyMethod(typeof(Helper), nameof(BeforeUpload))); n++; } catch (Exception e) { Say.LogWarning("uploading Wraith skins to the Workshop not active: " + e.Message); }
+            Say.LogInfo("ready, " + n + " of 23 parts active");
         }
 
         // one part failing after a game update must not take the others with it
@@ -157,14 +163,17 @@ namespace WraithHelper
             return false;
         }
 
-        // the two dark skins get smoked bronze canopy glass, every other skin keeps the gold; the far-away model has its glass painted in one spot of a shared colour chart
+        // the game only uploads a skin to the Steam Workshop when the aircraft it is for has a Workshop tag, and the Wraith's file has none
+        static void BeforeUpload() { foreach (var d in Encyclopedia.i.aircraft) if (d != null && d.jsonKey == Key && string.IsNullOrEmpty(d.WorkshopTag)) d.WorkshopTag = "SB-31 Wraith"; }
+
+        // the two dark skins get smoked bronze canopy glass, and so does any custom skin with "smoked" in its picture's file name; every other skin keeps the gold; the far-away model has its glass painted in one spot of a shared colour chart
         static Material goldGlass, smokedGlass, goldFar, smokedFar;
         static void AfterLivery(LiveryBehaviour __instance, LiveryData livery)
         {
             try
             {
                 var a = AccessTools.Field(typeof(LiveryBehaviour), "aircraft").GetValue(__instance) as Aircraft; if (a == null || livery == null || a.definition == null || a.definition.jsonKey != Key) return;
-                bool dark = livery.Texture != null && (livery.Texture.name == "Wraith_Skin_Color" || livery.Texture.name == "Wraith_Skin_Revenant");
+                bool dark = livery.Texture != null && (livery.Texture.name == "Wraith_Skin_Color" || livery.Texture.name == "Wraith_Skin_Revenant" || livery.Texture.name.IndexOf("smoked", StringComparison.OrdinalIgnoreCase) >= 0);
                 var own = a.GetComponent<Systems>(); if (own != null) own.Dark = dark; else Tint(a.GetComponentsInChildren<Renderer>(true), dark);
             }
             catch (Exception e) { Say.LogWarning("canopy glass keeps its gold tint: " + e.Message); }
@@ -216,7 +225,7 @@ namespace WraithHelper
     public class Systems : MonoBehaviour
     {
         static readonly FieldInfo FuelMax = AccessTools.Field(typeof(Turbofan), "fuelConsumptionMax"), Burners = AccessTools.Field(typeof(JetNozzle), "afterburners"), SightRange = AccessTools.Field(typeof(TargetDetector), "visualRange"), Zoom = AccessTools.Field(typeof(TargetDetector), "magnification");
-        FieldInfo heat, glow, from; Aircraft plane; Turbofan[] fans; readonly List<object> burners = new List<object>(); readonly List<KeyValuePair<Transform, Vector3>> flames = new List<KeyValuePair<Transform, Vector3>>();
+        FieldInfo heat, glow; Aircraft plane; Turbofan[] fans; readonly List<object> burners = new List<object>(); readonly List<KeyValuePair<Transform, Vector3>> flames = new List<KeyValuePair<Transform, Vector3>>();
         TargetDetector eyes; float eyeRange, eyeZoom, ram, next, look; bool lit; int cam = -1;
 
         // must run as soon as the plane is made: a moment later the game sets every part loose from the aircraft, and nothing below it can be found any more
@@ -233,7 +242,7 @@ namespace WraithHelper
             {
                 fans = All<Turbofan>(); burners.Clear(); flames.Clear(); slats.Clear(); ramps.Clear(); spin.Clear(); rams.Clear();
                 foreach (var n in All<JetNozzle>()) { foreach (var b in (Array)Burners.GetValue(n)) burners.Add(b); if (!cold.ContainsKey(n)) cold.Add(n, new Vector2((float)HeatLow.GetValue(n), (float)HeatHigh.GetValue(n))); }
-                if (burners.Count > 0) { var t = burners[0].GetType(); heat = AccessTools.Field(t, "temperature"); glow = AccessTools.Field(t, "flameBrightness"); from = AccessTools.Field(t, "throttleStart"); }
+                if (burners.Count > 0) { var t = burners[0].GetType(); heat = AccessTools.Field(t, "temperature"); glow = AccessTools.Field(t, "flameBrightness"); }
                 things = All<Transform>(); panes = null; foreach (var t in things) if (t.name.StartsWith("flameMount")) flames.Add(new KeyValuePair<Transform, Vector3>(t, t.localScale));
                 eyes = All<TargetDetector>().FirstOrDefault(d => d.GetType() == typeof(TargetDetector));
                 if (eyes != null) { eyeRange = (float)SightRange.GetValue(eyes); eyeZoom = (float)Zoom.GetValue(eyes); }
@@ -313,7 +322,7 @@ namespace WraithHelper
         // says so when the engines stop in the air, and why
         void Watch()
         {
-            if (!GameManager.IsLocalAircraft(plane) || fans == null || fans.Length == 0) return; int dead = fans.Count(f => f == null || !(bool)Works.GetValue(f));
+            if (!Aboard() || fans == null || fans.Length == 0) return; int dead = fans.Count(f => f == null || !(bool)Works.GetValue(f));
             string now = !plane.Ignition ? "Engines switched off" : dead == fans.Length ? "All engines destroyed" : plane.GetFuelLevel() <= 0f || fans.All(f => f == null || !(bool)Fuelled.GetValue(f)) ? "Engines out of fuel" : fans[0] != null && plane.airDensity <= (float)Thinnest.GetValue(fans[0]) ? "Engines out: air too thin" : dead > 0 ? dead + " engine" + (dead > 1 ? "s" : "") + " destroyed" : "running";
             if (now == state) return; bool first = state == ""; state = now; if (!first && plane.radarAlt > 20f) Tell(now == "running" ? "Engines running" : now);
         }
@@ -390,9 +399,8 @@ namespace WraithHelper
             // Between the turbofans fading and the ramjets getting going there was a hole in the thrust around Mach 2, and crossing it took minutes. Both help each other through it. Nothing changes down low or above Mach 3.35
             float high = plane.transform.position.y - Datum.originPosition.y, push = 1f + Helper.Fair(plane, Helper.RamPush) * Push.Evaluate(plane.speed / Mathf.Max(1f, LevelInfo.GetSpeedOfSound(high))) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(7000f, 12000f, high));
             foreach (var f in fans) if (f != null) { if (!full.TryGetValue(f, out var t0)) full[f] = t0 = (float)Static.GetValue(f); Static.SetValue(f, t0 * push); }
-            // the normal orange flame fades out as the ramjets take over
-            float t = Mathf.Lerp(.9f, .8f, s);
-            foreach (var b in burners) { heat.SetValue(b, Helper.OrangeHeat.Value); glow.SetValue(b, Helper.OrangeGlow.Value * (1f - s)); from.SetValue(b, t); }
+            // the normal orange flame fades out as the ramjets take over. The point on the throttle where the afterburner comes in stays where the game has it, so the gauge's MIL mark is always right
+            foreach (var b in burners) { heat.SetValue(b, Helper.OrangeHeat.Value); glow.SetValue(b, Helper.OrangeGlow.Value * (1f - s)); }
         }
 
         // ---------------------------------------------------------------- ramjet flame
@@ -576,9 +584,12 @@ namespace WraithHelper
             if (now == cam) return; cam = now; SightRange.SetValue(eyes, now == 1 ? 30000f : eyeRange); Zoom.SetValue(eyes, now == 1 ? 4.8f : eyeZoom);
         }
 
+        // the pilot, or anyone else looking out of this cockpit: with a multicrew mod the second seat gets the messages too
+        bool Aboard() { if (GameManager.IsLocalAircraft(plane)) return true; var m = SceneSingleton<CameraStateManager>.i; return m != null && m.followingUnit == plane && m.currentState == m.cockpitState; }
+
         void Tell(string s)
         {
-            if (!Helper.Message.Value || !GameManager.IsLocalAircraft(plane)) return;
+            if (!Helper.Message.Value || !Aboard()) return;
             try { SceneSingleton<AircraftActionsReport>.i.ReportText(s, 3f); } catch (Exception e) { Helper.Say.LogDebug(e); }
         }
     }
