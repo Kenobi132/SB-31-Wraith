@@ -37,7 +37,7 @@ It is an original design, built by PALA. Both factions can buy it at rank 5 for 
 **By hand:**
 
 1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) and [Blueprinter 2.2.2](https://github.com/nikkorap/NOBlueprinter-Releases/releases) or newer.
-2. Download `SB31_Wraith.dll` from the [latest release](https://github.com/JoshHoover2021/SB-31-Wraith/releases/latest).
+2. Download `SB31_Wraith.dll` from the [latest release](https://github.com/Kenobi132/SB-31-Wraith/releases/latest).
 3. Put it in `Nuclear Option\BepInEx\plugins`.
 
 **Updating from 1.0.0 by hand:** delete the old files first. The mod was two files then, `SB-31 Wraith_1.0.0.nobp` and `SB31_Wraith_Helper.dll`, and the old `.nobp` clashes with the new version. The mod manager does this for you if you installed the Wraith from its list.
@@ -95,9 +95,9 @@ Playing the two mods together has had little testing. The Wraith doesn't depend 
 
 ### Make your own
 
-[![The skin template's part map, with every piece of the aircraft named](images/skin-template.jpg)](https://github.com/JoshHoover2021/SB-31-Wraith/raw/main/skin-template/SB-31-Wraith_Skin_Template.zip)
+[![The skin template's part map, with every piece of the aircraft named](images/skin-template.jpg)](https://github.com/Kenobi132/SB-31-Wraith/raw/main/skin-template/SB-31-Wraith_Skin_Template.zip)
 
-[Download the skin template](https://github.com/JoshHoover2021/SB-31-Wraith/raw/main/skin-template/SB-31-Wraith_Skin_Template.zip). It has a layered 4096 x 4096 picture, a map of every part, a plain skin to start from, a Blender file for painting straight onto the aircraft, and a step-by-step guide.
+[Download the skin template](https://github.com/Kenobi132/SB-31-Wraith/raw/main/skin-template/SB-31-Wraith_Skin_Template.zip). It has a layered 4096 x 4096 picture, a map of every part, a plain skin to start from, a Blender file for painting straight onto the aircraft, and a step-by-step guide.
 
 You build the skin with [the game's own skin tool](https://github.com/Shockfront-Studios/Nuclear-Option-Mods), and can share it on the Steam Workshop from inside the game. It needs Wraith 1.0.1 or newer.
 
@@ -113,7 +113,7 @@ In multiplayer, settings that change how the aircraft flies, senses or burns fue
 - The host should have 1.0.1 or newer. With 1.0.0, the game takes a guest flying a Wraith above about Mach 3 for a cheater and kicks them.
 - AI pilots can fly the Wraith, but this has had little testing too.
 
-If something breaks, open an [issue](https://github.com/JoshHoover2021/SB-31-Wraith/issues) and attach `BepInEx\LogOutput.log`.
+If something breaks, open an [issue](https://github.com/Kenobi132/SB-31-Wraith/issues) and attach `BepInEx\LogOutput.log`.
 
 ## Source code
 
@@ -128,7 +128,7 @@ The release DLL also has the aircraft file packed inside it, where Blueprinter f
 
 ## Credits
 
-- SB-31 Wraith by Kenobi ([JoshHoover2021](https://github.com/JoshHoover2021))
+- SB-31 Wraith by Kenobi ([Kenobi132](https://github.com/Kenobi132))
 - [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases) by nikkorap, which loads the aircraft into the game
 - [NOMultiCrewTogether](https://github.com/pirate0r/NOMultiCrewTogether) by pirate0r, which lets a friend fly in the second seat
 - [BepInEx](https://github.com/BepInEx/BepInEx) and [Harmony](https://github.com/pardeike/Harmony)
