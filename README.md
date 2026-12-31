@@ -1,6 +1,6 @@
 # SB-31 Wraith
 
-A two-seat stealth and reconnaissance aircraft for [Nuclear Option](https://store.steampowered.com/app/2168680/Nuclear_Option/). It flies high and fast behind the front, finds radars and missile sites without giving itself away, and destroys them.
+A love letter to the XB-70 and SR-71, this is a two-seat stealth and reconnaissance aircraft for [Nuclear Option](https://store.steampowered.com/app/2168680/Nuclear_Option/). It flies high and fast behind the front, finds radars and missile sites without giving itself away, and destroys them.
 
 [![Watch the SB-31 Wraith trailer on YouTube](images/trailer.jpg)](https://youtu.be/I2_S0dfwB7w)
 
